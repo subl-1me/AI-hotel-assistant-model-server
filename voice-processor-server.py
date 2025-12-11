@@ -7,9 +7,10 @@ import os
 import io
 from pydub import AudioSegment
 import traceback
+from intent_processor import IntentNERProcessor
 
 app = Flask(__name__)
-CORS(app, origins=["http://localhost:5000", "http://127.0.0.1:5000"])
+CORS(app, origins=["*"])
 
 def process_audio_file(audio_bytes):
     """Processing audio with multiple fallback methods..."""
@@ -107,10 +108,8 @@ def process_audio():
                 print(f"TEXT: '{text}'")
                 return jsonify({
                     'success': True,
-                    'text': text,
-                    'entities': [],
-                    'intent': classify_intent(text)
-                })
+                    'transcript': text
+                }), 200
                 
         except sr.UnknownValueError:
             return jsonify({
@@ -137,17 +136,33 @@ def process_audio():
             'error': f'Internal error: {str(e)}'
         }), 500
         
+@app.route('/api/process-text', methods=['POST'])
+def get_intent():
+    """Process text to get intent and entities."""
+    try:
+        data = request.get_json()
+        if not data or 'text' not in data:
+            return jsonify({'success': False, 'error': 'No text provided'}), 400
         
-# intent classification
-def classify_intent(text):
-    text_lower = text.lower()
-    if "reservación" in text_lower or "reserva" or "reservation" in text_lower:
-        return "search_reservation"
-    elif "check-in" in text_lower:
-        return "check_in"
-    else:
-        return "unknown"
-
+        text = data['text']
+        processor = IntentNERProcessor(
+            ner_model_path="./output/model-best",
+            intent_model_path="./models/intent_model/model-best"
+        )
+        result = processor.process_text(text)
+        return jsonify({
+            'success': True,
+            'result': result
+        }), 200
+    except Exception as e:
+        print(f"ERROR: {str(e)}")
+        traceback.print_exc()
+        
+        return jsonify({
+            'success': False,
+            'error': f'Internal error: {str(e)}'
+        }), 500
+    
 
 @app.route('/debug-audio', methods=['POST'])
 def debug_audio():

@@ -6,3 +6,7 @@ full_config.cfg
 config.cfg
 superpost.py
 output/
+__pycache__/
+/training/check_intents.py
+/models
+/myenv
